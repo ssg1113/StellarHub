@@ -1,113 +1,185 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# StellarHub
 
-# Getting Started
+StellarHub is a **Space & Science** discovery mobile application built with **React Native CLI** and **TypeScript** (strict mode) for **IN3210 Assignment 2**. Users can sign in, browse spaceflight news articles from the Spaceflight News API v4, inspect full article details, save favourites offline, attach personal notes and photos (via camera or gallery), and toggle persistent dark mode.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+---
 
-## Step 1: Start Metro
+## Features
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- **Authentication & Session Restore**: Sign-in and simulated registration backed by DummyJSON (`POST /auth/login` and `POST /users/add`), validated with Zod + React Hook Form. Auth tokens are stored exclusively in OS secure storage (`react-native-keychain`) and restored automatically on app launch.
+- **Spaceflight News Feed**: Paginated discovery feed powered by Spaceflight News API v4 (`GET /v4/articles/`) with `FlatList` optimization, pull-to-refresh, and explicit loading, error (with retry), and empty states.
+- **Article Details**: Loaded by numeric `articleId` (`GET /v4/articles/{id}/`) inside a `ScrollView` with full summary, external link opening via `Linking.openURL`, header favourite toggle, and offline fallback for saved favourites.
+- **Offline Favourites**: Saved articles persist locally in MMKV (`react-native-mmkv`) with a live Favourites bottom-tab badge (capped at `99+`).
+- **Personal Notes & Photos (Twist)**:
+  - Attach, edit, or remove a personal note (up to 280 characters) on any favourited article.
+  - Attach, replace, or remove a photo from the device camera or photo gallery (`react-native-image-picker`), copied into persistent app document storage (`@dr.pogodin/react-native-fs`) so photos survive restarts.
+  - Runtime permissions (`react-native-permissions`) are checked and requested only when the user taps Camera or Gallery, with an explanatory alert and **Open Settings** action when permanently denied/blocked.
+  - Unfavouriting an article cleans up its attached note and deletes any stored photo file from disk.
+- **Persistent Dark Mode**: `ThemeProvider` initializes from the device color scheme (`useColorScheme()`) unless overridden by the header toggle, persisting the user's choice in MMKV.
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+---
+
+## Tech Stack
+
+| Category              | Packages                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core                  | `react-native` (`0.89.0`), `react` (`19.3.0`), `typescript` (`^6.0.3`, strict mode)                                                                     |
+| Navigation            | `@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`, `react-native-screens`, `react-native-safe-area-context` |
+| State & Data Fetching | `@reduxjs/toolkit`, `react-redux`, RTK Query (`createApi` + `fetchBaseQuery`), RTK Thunks & Listener Middleware                                         |
+| Forms & Validation    | `react-hook-form`, `zod`, `@hookform/resolvers`                                                                                                         |
+| Storage & Config      | `react-native-keychain`, `react-native-mmkv` (`4.3.2`), `react-native-nitro-modules`, `react-native-config`                                             |
+| Media & Permissions   | `react-native-image-picker`, `react-native-permissions`, `@dr.pogodin/react-native-fs`                                                                  |
+| Icons                 | `@react-native-vector-icons/feather`                                                                                                                    |
+| Testing & Quality     | `jest`, `@testing-library/react-native`, Maestro (`e2e/flows/login.yaml`), `eslint`, `prettier`, `husky`, `lint-staged`                                 |
+
+---
+
+## Setup Instructions
+
+### 1. Clone the repository
 
 ```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+git clone <your-repo-url>
+cd orbit
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+### 2. Install dependencies
 
 ```sh
-# Using npm
+npm install
+```
+
+### 3. Configure environment variables
+
+Create your local `.env` file from `.env.example` (`.env` is gitignored and must not be committed):
+
+```sh
+# macOS / Linux
+cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+Default variables in `.env.example`:
+
+```env
+AUTH_API_BASE_URL=https://dummyjson.com
+ARTICLES_API_BASE_URL=https://api.spaceflightnewsapi.net/v4
+API_TIMEOUT_MS=10000
+```
+
+### 4. Install iOS CocoaPods (macOS only)
+
+```sh
+cd ios && pod install && cd ..
+```
+
+### 5. Run the app
+
+Start Metro in one terminal:
+
+```sh
+npm start
+```
+
+Run on Android or iOS in another terminal:
+
+```sh
+# Android
 npm run android
 
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
-
-```sh
-# Using npm
+# iOS (macOS only)
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+**Demo sign-in credentials (DummyJSON):**
+
+- Username: `emilys`
+- Password: `emilyspass`
+
+---
+
+## Folder Structure & Architecture Overview
+
+```text
+src/
+├── api/                  # RTK Query baseApi (baseUrl from env, 10s timeout, auth headers)
+├── app/                  # Root App entry (Provider, ThemeProvider, SafeAreaProvider)
+├── components/           # Shared theme-aware UI primitives (Button, TextField, Icon, Screen, states)
+├── config/               # Typed env wrapper around react-native-config
+├── features/
+│   ├── articles/         # Spaceflight News API endpoints, ArticleCard, HomeScreen, ArticleDetailScreen
+│   ├── auth/             # DummyJSON auth API, Zod schemas, error mapper, authSlice/thunks, SignIn & Register
+│   └── favourites/       # favouritesSlice, MMKV listener middleware, note validation, photo picker, Favourites UI
+├── navigation/           # Typed AuthStack, HomeStack, MainTabNavigator, and AppNavigator
+├── redux/                # configureStore, rootReducer, typed useAppDispatch & useAppSelector
+├── services/             # secureStorage.ts (Keychain tokens) & storage.ts (MMKV JSON/user wrapper)
+├── theme/                # lightColors, darkColors, spacing, typography, ThemeContext & useTheme()
+└── utils/                # Shared utility helpers
+```
+
+**Layering:**
+
+1. **Presentation (`screens/`, `components/`)**: Pure UI components styled exclusively via `useTheme()` tokens and Feather icons, passing IDs (not full objects) between navigation routes.
+2. **State & Side Effects (`redux/`, `api/`)**: RTK Query caches and fetches remote data, while Redux Toolkit slices, async thunks, and listener middleware handle auth state, Keychain/MMKV persistence, and disk photo cleanup.
+3. **Services & Native (`services/`, `utils/`)**: Encapsulate `react-native-keychain`, `react-native-mmkv`, `react-native-permissions`, `react-native-image-picker`, and `@dr.pogodin/react-native-fs` behind small typed wrappers.
+
+---
+
+## State-Management Choice
+
+StellarHub uses **RTK Query** for server state (`authApi` and `articlesApi`) paired with **Redux Toolkit async thunks and listener middleware** for local auth orchestration and persistence side effects:
+
+- **RTK Query** handles caching, loading/error flags, deduplication, and tag-based refetching for Spaceflight News and DummyJSON requests without manual fetch boilerplate.
+- **Redux Toolkit thunks** manage multi-step imperative flows (calling login, persisting tokens to Keychain and profile to MMKV, restoring the session at startup, and clearing state on logout) with full TypeScript types.
+- **RTK listener middleware** observes `favouritesSlice` mutations (`toggleFavourite`, `setNote`, `clearNote`, `setPhoto`, `removePhoto`) to persist the favourites list to MMKV and delete stale photo files from disk automatically.
+- **Trade-off vs. Redux-Saga**: Thunks and listener middleware avoid generator boilerplate and extra dependencies while keeping all logic inside `@reduxjs/toolkit`, at the cost of fewer built-in concurrency primitives (such as `takeLatest` task cancellation), which this app does not require.
+
+---
+
+## Testing Instructions
+
+Run linting, TypeScript checks, and the Jest unit/component test suite:
 
 ```sh
-npx react-native spm update
+npm run lint
+npm run typecheck
+npm test
 ```
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+Run the Maestro end-to-end login flow (with an Android emulator running and the app installed):
 
 ```sh
-npx react-native spm add --deintegrate
+maestro test e2e/flows/login.yaml
 ```
 
-#### Using CocoaPods instead
+---
 
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
+## Screenshots
 
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
+> Add your emulator/device screenshots under `docs/screenshots/` and verify the paths below before submitting.
 
-To switch an existing app from Swift Package Manager to CocoaPods, run:
+| Login                                       | Home                                      | Details                                                 |
+| ------------------------------------------- | ----------------------------------------- | ------------------------------------------------------- |
+| ![Login screen](docs/screenshots/login.png) | ![Home screen](docs/screenshots/home.png) | ![Article details screen](docs/screenshots/details.png) |
 
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
+| Favourites                                         | Notes & Photos                                                |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| ![Favourites tab](docs/screenshots/favourites.png) | ![Notes and photo section](docs/screenshots/notes-photos.png) |
 
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+---
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Key Decisions
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+### 1. Why RTK Query for server data and thunks/listener middleware for side effects
 
-## Step 3: Modify your app
+<!-- Write your explanation here in your own words -->
 
-Now that you have successfully run the app, let's make changes!
+### 2. Why tokens are stored in Keychain and favourites in MMKV
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+<!-- Write your explanation here in your own words -->
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+### 3. How the notes & photos twist works (data model, file copy, permissions)
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+<!-- Write your explanation here in your own words -->
