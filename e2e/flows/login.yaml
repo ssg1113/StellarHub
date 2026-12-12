@@ -1,0 +1,15 @@
+appId: com.stellarhub
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: sign-in-username
+- inputText: emilys
+- tapOn:
+    id: sign-in-password
+- inputText: emilyspass
+- hideKeyboard
+- tapOn:
+    id: sign-in-submit
+- assertVisible:
+    id: home-screen
