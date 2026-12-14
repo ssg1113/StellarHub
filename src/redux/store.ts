@@ -1,6 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { baseApi } from '@/api';
-import { favouritesListenerMiddleware } from '@/features/favourites/redux';
+import { favouritesListenerMiddleware } from '@/features/favourites/redux/favouritesPersistence';
 import { rootReducer } from './rootReducer';
 
 export const store = configureStore({

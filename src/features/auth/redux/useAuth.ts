@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { LoginRequest, RegisterRequest } from '@/features/auth/types';
-import { useAppDispatch, useAppSelector } from '@/redux';
+import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import {
   clearAuthError,
   loginThunk,
