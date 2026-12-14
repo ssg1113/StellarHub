@@ -19,3 +19,14 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+subprojects { subproject ->
+    subproject.plugins.withId("com.android.library") {
+        subproject.extensions.findByName("androidComponents")?.finalizeDsl { extension ->
+            def targetCompileSdk = rootProject.ext.compileSdkVersion.toInteger()
+            if (extension.compileSdk == null || extension.compileSdk < targetCompileSdk) {
+                extension.compileSdk = targetCompileSdk
+            }
+        }
+    }
+}
